@@ -1,156 +1,82 @@
 #include "liftControl.h"
 #include "devices.h"
 #include <cmath>
-#include <atomic>
+#include <algorithm>
 
 using namespace pros;
 
-// Feedforward constant that counters gravity, tune this first
-static double kG = 15;
-// Small proportional correction on top of the feedforward
-static double kP = 0.3;
+// Speeds, out of 127
+static const int LIFT_UP_SPEED = 95;
+static const int LIFT_DOWN_SPEED = 95;
 
-// Wherever the lift lands when a button is released becomes the new hold point
-static double targetPosition = 0;
+// Preset heights in encoder degrees, index 0 is the bottom
+// TUNE: re-measure these on the cascade
+static const double LIFT_PRESETS[] = {0, 600, 1000, 1450, 700, 1000};
+static const int LIFT_PRESET_COUNT = sizeof(LIFT_PRESETS) / sizeof(LIFT_PRESETS[0]);
 
-// Full PID constants used only during autonomous, tune these separately
-// from kG and kP above since precise positioning needs different gains
-static double kP_auton = 0.8;
-static double kI_auton = 0.0;
-static double kD_auton = 0.04;
+// Turns a 0-127 speed into motor rpm (green cartridge = 200 rpm max)
+static int toRpm(int speed) {
+    return std::clamp(speed, 0, 127) * 200 / 127;
+}
 
-// How close counts as arrived, in encoder degrees
-static const double ARRIVED_TOLERANCE = 5;
-
-// Preset heights in encoder degrees, edit these to match your actual lift
-// Index 0 is the bottom, add or remove entries as needed
-static const double LIFT_PRESETS[] = {-12, 255, 400, 600, 700, 1000};
-static const int LIFT_PRESET_COUNT = 6;
-
-// Bumped every time a new auton lift move starts, a running move quits
-// as soon as it sees a newer one so two moves never fight over the motors
-static std::atomic<int> liftMoveId{0};
-
-void homeLift() {
-    // gentle power, not full 127, so it does not slam the hard stop
-    liftLeft.move(-40);
-    liftRight.move(-40);
-pros::delay(300);
-    int stableCount = 0;
-    while (stableCount < 10) {
-        double velocity = liftLeft.get_actual_velocity();
-
-        if (fabs(velocity) < 2) {
-            stableCount++;
-        } else {
-            stableCount = 0;
-        }
-
-        pros::delay(10);
-    }
-
-    liftLeft.brake();
-    liftRight.brake();
-
-    // zero the encoders right at this exact spot, whatever number they were at before
-    liftLeft.tare_position();
-    liftRight.tare_position();
-
-    targetPosition = 0;
+void initLift() {
+    // Hold in place when stopped so the lift doesn't fall
+    Lift.set_brake_mode_all(E_MOTOR_BRAKE_HOLD);
+    // The lift must be all the way down when the program starts, this is 0
+    Lift.tare_position_all();
 }
 
 void handleLift() {
-    if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_L2)) {
-        targetPosition = 0;
+    static bool wasMoving = false;
+
+    if (controller.get_digital(E_CONTROLLER_DIGITAL_R1)) {
+        // Hold R1: go up
+        Lift.move(LIFT_UP_SPEED);
+        wasMoving = true;
+    } else if (controller.get_digital(E_CONTROLLER_DIGITAL_R2)) {
+        // Hold R2: go down
+        Lift.move(-LIFT_DOWN_SPEED);
+        wasMoving = true;
+    } else if (wasMoving) {
+        // Button let go: stop and hold there
+        Lift.brake();
+        wasMoving = false;
     }
 
-    if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_R1)) {
-        // held, run up at full power, no correction applied
-        liftLeft.move(90);
-        liftRight.move(90);
-        targetPosition = (liftLeft.get_position() + liftRight.get_position()) / 2.0;
+    // L2: send the lift back to 0
+    if (controller.get_digital_new_press(E_CONTROLLER_DIGITAL_DOWN)) {
+        liftToZero();
     }
-    else if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_R2)) {
-        // held, run down at full power, no lower limit
-        liftLeft.move(-90);
-        liftRight.move(-90);
-        targetPosition = (liftLeft.get_position() + liftRight.get_position()) / 2.0;
-    }
-    else {
-        // neither button held, hold position against gravity
-        double current = (liftLeft.get_position() + liftRight.get_position()) / 2.0;
-        double error = targetPosition - current;
-        double output = kG + (kP * error);
+}
 
-        if (output > 95) output = 95;
-        if (output < -105) output = -95;
-
-        liftLeft.move(output);
-        liftRight.move(output);
-    }
+void liftToZero() {
+    Lift.move_absolute(0, 200);
 }
 
 void liftToPosition(double target, int timeoutMs, int maxSpeed) {
-    int myId = ++liftMoveId;
-    double integral = 0;
-    double prevError = 0;
-    uint32_t startTime = pros::millis();
+    Lift.move_absolute(target, toRpm(maxSpeed));
 
-    while (pros::millis() - startTime < (uint32_t)timeoutMs) {
-        // a newer lift move took over, let it have the motors
-        if (myId != liftMoveId) {
-            return;
-        }
-
-
-        double current = (liftLeft.get_position() + liftRight.get_position()) / 2.0;
-        double error = target - current;
-
-        integral += error;
-        double derivative = error - prevError;
-        prevError = error;
-
-        double output = (kP_auton * error) + (kI_auton * integral) + (kD_auton * derivative);
-
-        if (output > maxSpeed) output = maxSpeed;
-        if (output < -maxSpeed) output = -maxSpeed;
-
-        liftLeft.move(output);
-        liftRight.move(output);
-
-        if (fabs(error) < ARRIVED_TOLERANCE) {
-            break;
-        }
-
-        pros::delay(10);
+    // Wait until it gets there, or give up after timeoutMs
+    uint32_t start = millis();
+    while (millis() - start < (uint32_t)timeoutMs) {
+        if (fabs(target - getLiftPosition()) < 5) break;
+        delay(10);
     }
-
-    // update the shared hold target so opcontrol picks up smoothly
-    // if the driver takes over right after this finishes
-    targetPosition = target;
 }
 
 void liftToPreset(int preset, bool waitUntilDone, int timeoutMs, int maxSpeed) {
-    if (preset < 0 || preset >= LIFT_PRESET_COUNT) {
-        // invalid preset number, ignore the call rather than crash
-        return;
-    }
-
-    double target = LIFT_PRESETS[preset];
+    if (preset < 0 || preset >= LIFT_PRESET_COUNT) return;
 
     if (waitUntilDone) {
-        liftToPosition(target, timeoutMs, maxSpeed);
+        liftToPosition(LIFT_PRESETS[preset], timeoutMs, maxSpeed);
     } else {
-        // run the move in its own task so the next lines of the route start right away
-        pros::Task([target, timeoutMs, maxSpeed]() {
-            liftToPosition(target, timeoutMs, maxSpeed);
-        });
+        // Start it moving and keep going, the motors finish the move on their own
+        Lift.move_absolute(LIFT_PRESETS[preset], toRpm(maxSpeed));
     }
 }
 
 void bumpLift(double amount) {
-    // start from where the lift actually is so repeated bumps don't stack up
-    targetPosition = getLiftPosition() + amount;
+    Lift.move_absolute(getLiftPosition() + amount, 200);
 }
 
 double getLiftPosition() {

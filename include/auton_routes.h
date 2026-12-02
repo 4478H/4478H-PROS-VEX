@@ -3,9 +3,6 @@
 
 // Every route takes one int so the selector can call them all the same way
 // Override routes: side = 1 for Quadrant 1 (Alliance Station wall), -1 for Quadrant 2 (side wall)
-void toggleOnly(int side);
-void togglePreload(int side);
-void togglePreloadStack(int side);
 void awpStack(int side);
 
 // Coordinate routes, the parameter is unused
@@ -19,5 +16,7 @@ void right3Pin(int i);
 void PIDTesting(int i);
 void skills(int i);
 void leftAlliance(int i);
-
+void left6Pin(int i);
+void vexSkills(int i);
+void left4Pin(int i);
 #endif // AUTON_ROUTES_H

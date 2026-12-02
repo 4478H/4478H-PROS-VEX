@@ -24,13 +24,15 @@ extern Motor mMidRight;
 // Lift
 extern Motor liftLeft;
 extern Motor liftRight;
+extern Motor liftHalfLeft;  // half motor, port 19
+extern Motor liftHalfRight; // half motor, port 21 (reversed)
 extern MotorGroup Lift;
 // Intake
 extern Motor bottomStage;
 extern Motor topStage;
 extern MotorGroup intake;
 // Toggle
-extern Motor toggleMotor;
+extern MotorGroup toggleMotors; // 2 half motor toggles, run together
 
 // ---------------- Sensors ----------------
 extern Imu imu;
@@ -39,10 +41,9 @@ extern Optical colorSens;
 // extern adi::DigitalIn autonLimitSwitch; // press to cycle through auton routes
 
 // ---------------- Pneumatics ----------------
-extern adi::Port toggle; // took over the hood's port (B)
 extern adi::Port clamp; // HIGH = open, LOW = closed
 extern adi::Port wing;
-extern adi::Port midDescore;
+extern adi::Port toggleHolder;
 
 // ---------------- LemLib ----------------
 extern lemlib::TrackingWheel left_tracking_wheel;

@@ -114,9 +114,9 @@ double slew(double val, double fwdVal)
 }
 
 // Drive PID gains (made global for monitoring)
-double drive_kP = 0.17; 
+double drive_kP = 0.13; 
 double drive_kI = 0.00; 
-double drive_kD = 0.45;
+double drive_kD = 0.53;
 
 void drivePID(double fwdVal, double maxSpeedPercent, double timeout)
 {
@@ -125,9 +125,9 @@ void drivePID(double fwdVal, double maxSpeedPercent, double timeout)
     double kI = drive_kI; 
     double kD = drive_kD; 
 
-    const double diameter = 3.25;
+    const double diameter = 2.75;
     const double pi = 3.14159;
-    const double outputGear = 60;
+    const double outputGear = 48;
     const double inputGear = 36;
 
     double num = fwdVal;                                       // leave this one alone
@@ -343,12 +343,30 @@ void setToggle(double backupDist)
 // back away, then lower the lift
 void placePin(int preset, double approachDist)
 {
-    liftToPreset(preset, true, 1500, 127);
-    Lift.set_brake_mode_all(E_MOTOR_BRAKE_HOLD);
-    Lift.brake();
+    liftToPreset(preset, true, 1500, 127); // the lift task holds it at this height
     drivePID(approachDist, 60, 1500);
     releasePin();
     drivePID(-approachDist, 100, 1500);
     // Lower in the background so the robot can head to the next target right away
     liftToPreset(0, false, 1500, 127);
+}
+
+// Fires the toggle holder piston, call again to pull it back
+void triggerToggleHolder()
+{
+    toggleHolder.set_value(!toggleHolder.get_value());
+}
+
+// ---------------- Motorized toggles (auton) ----------------
+// TUNE: how long the toggle motors spin each time toggle() is called
+const int TOGGLE_TIME = 500;    // ms
+// TUNE: out of 127, make it negative to spin the other way
+const int TOGGLE_SPEED = 127;
+
+// Spins both toggle motors for TOGGLE_TIME, then stops them
+void toggle()
+{
+    toggleMotors.move(TOGGLE_SPEED);
+    pros::delay(TOGGLE_TIME);
+    toggleMotors.brake();
 }

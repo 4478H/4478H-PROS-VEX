@@ -2,6 +2,7 @@
 #include "devices.h"
 #include "auton_selector.h"
 #include "liftControl.h"
+#include "movement.h"
 #include <algorithm>
 #include <cmath>
 
@@ -13,22 +14,22 @@ bool colorSortEnabled = true; // color sorting is on by default
 // Brain left button: previous auton route
 void onLeft_button()
 {
-    competitionSelector.prevSelection();
-    competitionSelector.displaySelectionBrain();
+    activeSelector->prevSelection();
+    activeSelector->displaySelectionBrain();
 }
 
 // Brain right button: next auton route
 void onRight_button()
 {
-    competitionSelector.nextSelection();
-    competitionSelector.displaySelectionBrain();
+    activeSelector->nextSelection();
+    activeSelector->displaySelectionBrain();
 }
 
-// Brain center button: switch alliance color
+// Brain center button: switch between the VEX and RECF auton lists
 void onCenter_button()
 {
-    red = !red;
-    competitionSelector.displaySelectionBrain();
+    switchAutonList();
+    activeSelector->displaySelectionBrain();
 }
 
 /**
@@ -41,9 +42,10 @@ void initialize()
     clamp.set_value(HIGH); // start with the clamp open
     lcd::initialize();
     chassis.calibrate();
+    initLift(); // lift must be all the way down when the program starts
     pros::lcd::set_text_align(pros::lcd::Text_Align::CENTER);
 
-    competitionSelector.displaySelectionBrain();
+    activeSelector->displaySelectionBrain();
     lcd::register_btn0_cb(onLeft_button);
     lcd::register_btn1_cb(onCenter_button);
     lcd::register_btn2_cb(onRight_button);
@@ -52,7 +54,7 @@ void initialize()
     pros::Task screen_task([]() {
         while (true) {
             pros::lcd::print(3, "LemLib X:%.1f Y:%.1f", chassis.getPose().x, chassis.getPose().y);
-            // pros::lcd::print(4, "Lift: %.1f deg", getLiftPosition());
+            pros::lcd::print(4, "Lift: %.1f deg", getLiftPosition());
             pros::lcd::print(5, "Heading: %.1f", chassis.getPose().theta);
             pros::delay(100);
         }
@@ -65,8 +67,8 @@ void initialize()
     //     while (true) {
     //         bool pressed = autonLimitSwitch.get_value();
     //         if (pressed && !lastPressed) {
-    //             competitionSelector.nextSelection();
-    //             competitionSelector.displaySelectionBrain();
+    //             activeSelector->nextSelection();
+    //             activeSelector->displaySelectionBrain();
     //         }
     //         lastPressed = pressed;
     //         pros::delay(100);
@@ -94,7 +96,26 @@ void autonomous()
         }
     });
 
-    competitionSelector.runSelection();
+    // Background task: print the LemLib odom position to the PROS terminal while the route runs.
+    // View it in VS Code with the PROS "Integrated Terminal" button, or run `pros terminal`
+    static bool autonRunning;
+    autonRunning = true;
+    pros::Task odom_print_task([]() {
+        uint32_t start = pros::millis();
+        while (autonRunning) {
+            lemlib::Pose pose = chassis.getPose();
+            printf("[%6.2fs] X: %7.2f  Y: %7.2f  Theta: %7.2f\n",
+                   (pros::millis() - start) / 1000.0, pose.x, pose.y, pose.theta);
+            pros::delay(100);
+        }
+    });
+
+    activeSelector->runSelection();
+
+    // Stop the terminal printing and print where the route ended
+    autonRunning = false;
+    lemlib::Pose endPose = chassis.getPose();
+    printf("Auton done. Final pose  X: %.2f  Y: %.2f  Theta: %.2f\n", endPose.x, endPose.y, endPose.theta);
 
     // Hold still for a moment once the route is done, then let the motors coast
     all_motors.brake();
@@ -115,7 +136,7 @@ void disabled() {}
  */
 void competition_initialize()
 {
-    competitionSelector.displaySelectionBrain();
+    activeSelector->displaySelectionBrain();
     lcd::register_btn0_cb(onLeft_button);
     lcd::register_btn1_cb(onCenter_button);
     lcd::register_btn2_cb(onRight_button);
@@ -123,8 +144,9 @@ void competition_initialize()
 
 // ---------------- Drive curve ----------------
 // Gives finer control at low joystick values while keeping full power at the top
-const double SMOOTHING_DENOMINATOR = 220; // scales the curve back into range
-const double EXPONENTIAL_POWER = 2.2;     // how aggressive the curve is
+const double EXPONENTIAL_POWER = 2.2; // how aggressive the curve is, 1 = straight line
+// Scales the curve so full stick = exactly 100%
+const double SMOOTHING_DENOMINATOR = pow(100, EXPONENTIAL_POWER - 1);
 
 double logDriveJoystick(double joystickPCT)
 {
@@ -133,20 +155,20 @@ double logDriveJoystick(double joystickPCT)
     return joystickPCT >= 0 ? smoothedValue : -smoothedValue; // put the sign back
 }
 
+// Limits how fast a side's velocity can change so the robot doesn't jerk,
+// only used in precision mode and when the lift is up
+// previous is updated to the new value
+double limitAccel(double target, double &previous, double maxStep)
+{
+    previous += std::clamp(target - previous, -maxStep, maxStep);
+    return previous;
+}
+
 // ---------------- Precision mode ----------------
 // Press Y to toggle slower, smoother driving for lining up
 bool precisionMode = false;
 const double PRECISION_SPEED_SCALE = 0.4; // max speed in precision mode (40% of normal)
 const double PRECISION_MAX_ACCEL = 15.0;  // max rpm change per 20 ms loop in precision mode
-
-// Limits how fast a side's velocity can change so the robot doesn't jerk
-// previous is updated to the new value
-double limitAccel(double target, double &previous, double maxStep)
-{
-    double change = std::clamp(target - previous, -maxStep, maxStep);
-    previous += change;
-    return previous;
-}
 
 void handlePrecisionMode()
 {
@@ -160,19 +182,20 @@ void handlePrecisionMode()
 // Slows and smooths the drive as the lift goes up so the top heavy robot
 // doesn't tip or jerk. Set LIFT_LIMIT_ENABLED to false to turn it off for good
 const bool LIFT_LIMIT_ENABLED = true;
+// TUNE: these heights are from the old lift, read the cascade's heights off the brain screen
 const double LIFT_LIMIT_START = 300;     // lift height (encoder deg) where limiting starts
 const double LIFT_LIMIT_FULL = 700;      // lift height where limiting is strongest
 const double LIFT_MIN_SPEED_SCALE = 0.5; // max speed at full height (50% of normal)
-const double LIFT_START_ACCEL = 100.0;    // max rpm change per 20 ms loop at start height
+const double LIFT_START_ACCEL = 100.0;   // max rpm change per 20 ms loop at start height
 const double LIFT_MIN_ACCEL = 40.0;      // max rpm change per 20 ms loop at full height
-const double LIFT_TURN_SCALE = 1;      // turning strength at full height (80% of normal)
+const double LIFT_TURN_SCALE = 0.7;      // turning strength at full height (70% of normal)
 
-// Press DOWN to toggle lift limiting on and off during a match
+// Press B to toggle lift limiting on and off during a match
 bool liftLimitOn = true;
 
 void handleLiftLimitToggle()
 {
-    if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_DOWN)) {
+    if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_B)) {
         liftLimitOn = !liftLimitOn;
         controller.rumble(liftLimitOn ? ".." : "--"); // two short = on, two long = off
     }
@@ -186,19 +209,10 @@ double liftLimitAmount()
     return std::clamp(amount, 0.0, 1.0);
 }
 
-// Softens turning, top speed, and acceleration based on how high the lift is
-void applyLiftLimit(double &left, double &right)
+// Softens turning and top speed based on how high the lift is
+void applyLiftLimit(double &left, double &right, double t)
 {
-    static double liftPrevLeft = 0;
-    static double liftPrevRight = 0;
-
-    double t = liftLimitAmount();
-    if (t == 0) {
-        // Lift is down, drive normally
-        liftPrevLeft = left;
-        liftPrevRight = right;
-        return;
-    }
+    if (t == 0) return; // lift is down, drive normally
 
     // Reduce turning, sharp turns tip the robot sideways
     double forward = (left + right) / 2.0;
@@ -213,11 +227,6 @@ void applyLiftLimit(double &left, double &right)
         left *= speedScale;
         right *= speedScale;
     }
-
-    // Ramp speed changes, including stopping, so the weight up top doesn't throw the robot
-    double maxStep = LIFT_START_ACCEL + t * (LIFT_MIN_ACCEL - LIFT_START_ACCEL);
-    left = limitAccel(left, liftPrevLeft, maxStep);
-    right = limitAccel(right, liftPrevRight, maxStep);
 }
 
 // ---------------- Driver controls ----------------
@@ -243,14 +252,27 @@ void handleDriveTrain()
     rightY *= 6;
 
     if (precisionMode) {
-        leftY = limitAccel(leftY * PRECISION_SPEED_SCALE, prevLeft, PRECISION_MAX_ACCEL);
-        rightY = limitAccel(rightY * PRECISION_SPEED_SCALE, prevRight, PRECISION_MAX_ACCEL);
+        leftY *= PRECISION_SPEED_SCALE;
+        rightY *= PRECISION_SPEED_SCALE;
+    }
+
+    double t = liftLimitAmount();
+    applyLiftLimit(leftY, rightY, t);
+
+    // Ramp speed changes only in precision mode or when the lift is up,
+    // otherwise the drive responds instantly
+    if (precisionMode || t > 0) {
+        double maxStep = precisionMode ? PRECISION_MAX_ACCEL : 1e9;
+        if (t > 0) {
+            double liftStep = LIFT_START_ACCEL + t * (LIFT_MIN_ACCEL - LIFT_START_ACCEL);
+            maxStep = std::min(maxStep, liftStep);
+        }
+        leftY = limitAccel(leftY, prevLeft, maxStep);
+        rightY = limitAccel(rightY, prevRight, maxStep);
     } else {
         prevLeft = leftY;
         prevRight = rightY;
     }
-
-    applyLiftLimit(leftY, rightY);
 
     left_motors.move_velocity(leftY);
     right_motors.move_velocity(rightY);
@@ -277,11 +299,11 @@ void handleIntake()
     }
 }
 
-// Piston toggles, each press flips the piston
-void handleMidDescore()
+// Press A to fire the toggle holder piston, press again to pull it back
+void handleToggleHolder()
 {
-    if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_DOWN)) {
-        midDescore.set_value(!midDescore.get_value());
+    if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_A)) {
+        triggerToggleHolder();
     }
 }
 
@@ -299,7 +321,7 @@ const int CLAMP_CLOSED = HIGH;
 
 void handleClamp()
 {
-    if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_RIGHT)) {
+    if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_L2)) {
         int newValue = !clamp.get_value();
         clamp.set_value(newValue);
         if (newValue == CLAMP_CLOSED) {
@@ -308,22 +330,16 @@ void handleClamp()
     }
 }
 
-// ---------------- Toggle mechanism ----------------
-// Press B to fire the toggle piston and start the toggle motor, press B again
-// to pull the piston back and stop the motor
-const int TOGGLE_MOTOR_SPEED = 40; // TUNE: flip the sign if the motor spins the wrong way
-bool toggleOn = false;
+// ---------------- Motorized toggles ----------------
+// Hold L1 to spin both toggle motors together, let go to stop
+const int TOGGLE_MOTORS_SPEED = 127; // TUNE: out of 127, make it negative to spin the other way
 
-void handleToggle()
+void handleToggleMotors()
 {
-    if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_B)) {
-        toggleOn = !toggleOn;
-        toggle.set_value(toggleOn);
-        if (toggleOn) {
-            toggleMotor.move(TOGGLE_MOTOR_SPEED);
-        } else {
-            toggleMotor.brake();
-        }
+    if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_L1)) {
+        toggleMotors.move(TOGGLE_MOTORS_SPEED);
+    } else {
+        toggleMotors.brake();
     }
 }
 
@@ -340,12 +356,13 @@ void opcontrol()
         handlePrecisionMode();
         handleLiftLimitToggle();
         handleDriveTrain();
-        // Off this season, their buttons are used by the lift (R1, R2, L2), lift limit toggle (DOWN), and toggle (B)
-        // handleMidDescore();
+        // Off this season, their buttons are used by: lift (R1 up, R2 down, DOWN to 0), clamp (L2),
+        // toggle motors (L1), lift limit toggle (B), toggle holder (A)
         // handleWing();
         // handleIntake();
         handleClamp();
-        handleToggle();
+        handleToggleHolder();
+        handleToggleMotors();
         handleLift();
         pros::delay(20);
     }

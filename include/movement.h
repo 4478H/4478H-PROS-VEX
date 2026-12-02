@@ -49,5 +49,9 @@ extern void releasePin();
 extern void setToggle(double backupDist = 6);
 // preset: lift height from liftControl.cpp, approachDist: inches to drive in over the Goal
 extern void placePin(int preset, double approachDist = 6);
+// Fires the toggle holder piston (port A), call again to pull it back
+extern void triggerToggleHolder();
+// Spins the motorized toggles for TOGGLE_TIME ms (set in movement.cpp), then stops
+extern void toggle();
 
 #endif

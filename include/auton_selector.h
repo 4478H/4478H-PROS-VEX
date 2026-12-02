@@ -14,15 +14,17 @@ struct AutonRoutine;
 class AutonSelector
 {
 private:
+    std::string listName; // shown on the brain so you know which list you're in
     std::vector<AutonRoutine> routines;
     int currentSelection;
 
 public:
     // Copies the routes in, and the extra ones too if combineTesting is true
-    AutonSelector(const AutonRoutine *routinesArray, size_t routineCount, bool combineTesting = false,
+    AutonSelector(const std::string &name, const AutonRoutine *routinesArray, size_t routineCount,
+                  bool combineTesting = false,
                   const AutonRoutine *extraRoutinesArray = nullptr, size_t extraCount = 0);
 
-    // Show the alliance color and selected route on the brain screen
+    // Show the list name and selected route on the brain screen
     void displaySelectionBrain();
 
     // Step through the list, wrapping around at either end
@@ -35,11 +37,18 @@ public:
     int getRoutineCount() const;
 };
 
-extern const AutonRoutine COMPETITION_ROUTINES[];
-extern AutonSelector competitionSelector;
+// One selector per competition, each remembers its own selected route
+extern AutonSelector vexSelector;
+extern AutonSelector recfSelector;
 
-// Alliance color, true = red, toggled with the brain's center button
-// The brain's left/right buttons step through the routes
+// The list the brain buttons control and autonomous() runs
+// The brain's left/right buttons step through its routes, center switches lists
+extern AutonSelector *activeSelector;
+
+// Flip activeSelector between the VEX and RECF lists
+void switchAutonList();
+
+// Alliance color, true = red
 extern bool red;
 
 #endif // AUTON_SELECTOR_H

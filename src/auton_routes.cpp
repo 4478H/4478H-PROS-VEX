@@ -94,175 +94,7 @@ static void preloadToAllianceGoal(int side){
     driveStraight(-toGoal, side, 60, 1000);
 }
 
-// ---------------- Override routes ----------------
-// Every value marked TUNE is a starting guess, measure them on a real field before competing
-// Point totals assume the Toggle is set to our color, a Pin in the clamp keeps its
-// Cup, and the Cup half that covers the Pin below it does not hide a scored half
 
-// Safe fallback: just set our Quadrant's Toggle and stay out of the way
-// 10 points, the yellow Pin already on our Neutral Goal becomes ours
-void toggleOnly(int side){
-startRoute(side);
-}
-
-// Toggle + Preload: place the preload in our colored Goal so its yellow half also scores for us
-// 25 points: 10 for the Neutral Goal's yellow Pin + 5 red/blue half + 10 owned yellow half
-void togglePreload(int side){
-startRoute(side);
-preloadToAllianceGoal(side);
-}
-
-// Toggle + Preload, then stack the red/blue Pin (with its Cup) from the
-// Midfield corner on top of the preload. Only uses objects in our own
-// Quadrant, so both robots on the Alliance can run it
-// 30 points (25 + the Pin's alliance-colored half), 2 Pins in our Alliance Goal
-void togglePreloadStack(int side){
-startRoute(side);
-preloadToAllianceGoal(side);
-pickUp(MID_PIN, side);                          // straight ahead
-scoreOn(ALLIANCE_GOAL, ALLIANCE_STACK_PRESET, side);
-}
-
-// Toggle + Preload, stack the shared yellow Pin on the preload, then stack the
-// Midfield corner Pin on the yellow Pin already in our Neutral Goal
-// 4 Pins and 2 Goals with 2 Pins, about 45 points. If the partner runs
-// togglePreloadStack from the other Quadrant the Alliance has 7 Pins and
-// 3 Goals with 2 Pins, which is the Autonomous Win Point (both robots must end off the wall)
-// Only ONE robot on the Alliance may run this, it takes the yellow Pin both Quadrants share
-// TUNE: four cycles is tight for 15 seconds, time it and raise speeds if needed
-void awpStack(int side){
-startRoute(side);
-preloadToAllianceGoal(side);
-pickUp(YELLOW_PIN, side);                       // about 43 degrees, passes 16" from our Goal
-scoreOn(ALLIANCE_GOAL, ALLIANCE_STACK_PRESET, side);
-pickUp(MID_PIN, side);
-scoreOn(NEUTRAL_GOAL, NEUTRAL_STACK_PRESET, side);   // passes 20" from the Pins on the Autonomous Line
-}
-
-void redLoaderSideOneGoal(int i){
-    chassis.setPose(0,0,0);
-    drivePID(4, 100, 600);
-    drivePID(-7, 100, 600);
-    drivePID(4, 100, 600);
-    drivePID(-7, 100, 600);
-    liftToPreset(3,false, 1000, 127);
-   // drivePID(12, 127, 1500);
-    //chassis.turnToHeading(90, 500);
-    //drivePID(16.3, 100, 1500);
-    chassis.moveToPose(17.8, 14.5, 90 ,1800, {.lead=0.2}, false);
-    drivePID(3.8, 100, 600);
-    liftToPreset(2, true, 400, 80);
-    //pros::delay(250);
-    clamp.set_value(LOW);
-    pros::delay(250);
-    drivePID(-6, 60, 600);
-    liftToPreset(0, true, 500, 127);
-    chassis.turnToHeading(138, 500);
-    drivePID(13, 50, 1700);
-    chassis.swingToHeading(180, DriveSide::RIGHT, 1300, {}, false);
-    clamp.set_value(HIGH);
-    pros::delay(250);
-    liftToPreset(3, false, 1000, 80);
-    chassis.turnToHeading(120, 900);
-    drivePID(12, 100, 500);
-    drivePID(-15, 50, 4000);
-    chassis.turnToHeading(90, 700, {.maxSpeed = 90});
-    drivePID(9.5, 50, 1500);
-    liftToPreset(2, false, 1000, 80);
-    //liftToPreset(1, false, 1000, 80);
-    clamp.set_value(LOW);
-    pros::delay(250);
-    drivePID(-6, 100, 500);
-    chassis.turnToHeading(-80, 500);
-   // drivePID(24, 100, 1000);
-   // chassis.turnToHeading(135, 500);
-   // drivePID(90, 100, 1000);
-    /*chassis.moveToPose(42.978, 6.38, 30 ,1500, {.lead=0.2,.maxSpeed = 100}, true);
-    drivePID(3, 30, 500);
-    clamp.set_value(HIGH);
-    pros::delay(250);
-    liftToPreset(4, true, 1000, 40);
-    chassis.moveToPose(30.884, 16.005, -90 ,1500, {.lead=0.3,.maxSpeed = 40}, true);
-    clamp.set_value(LOW);
-*/
-}
-void leftSideOneGoal(int i){
-    chassis.setPose(0,0,0);
-    drivePID(4, 100, 600);
-    drivePID(-7, 100, 600);
-    drivePID(4, 100, 600);
-    drivePID(-7, 100, 600);
-    liftToPreset(2,false, 1000, 127);
-   // drivePID(12, 127, 1500);
-    //chassis.turnToHeading(90, 500);
-    //drivePID(16.3, 100, 1500);
-    chassis.moveToPose(-18.1, 14.8, -90 ,1800, {.lead=0.2}, false);
-    drivePID(3.8, 100, 600);
-    liftToPreset(1, true, 400, 80);
-    //pros::delay(250);
-    clamp.set_value(LOW);
-    pros::delay(250);
-    drivePID(-6, 60, 600);
-    liftToPreset(0, true, 500, 127);
-    chassis.turnToHeading(-140, 500);
-    drivePID(15, 50, 1700);
-    chassis.swingToHeading(180, DriveSide::RIGHT, 1300, {}, false);
-    clamp.set_value(HIGH);
-    pros::delay(250);
-    liftToPreset(3, false, 1000, 80);
-    chassis.turnToHeading(-120, 900);
-    drivePID(12, 100, 500);
-    drivePID(-15, 50, 4000);
-    chassis.turnToHeading(-90, 700, {.maxSpeed = 90});
-    drivePID(9.5, 50, 1500);
-    liftToPreset(2, false, 1000, 80);
-    //liftToPreset(1, false, 1000, 80);
-    clamp.set_value(LOW);
-    pros::delay(250);
-    drivePID(-6, 100, 500);
-    chassis.turnToHeading(-30, 500);
-    drivePID(24, 100, 1000);
-    chassis.turnToHeading(-135, 500);
-    drivePID(90, 100, 1000);
-}
-void loaderSide2Goal(int i){
-    chassis.setPose(0,0,0);
-    drivePID(-3, 60, 500);
-    liftToPreset(1, false, 1000, 127);
-    drivePID(16, 100, 1000);
-    chassis.turnToHeading(90, 500);
-    drivePID(15.5, 100, 1000);
-    clamp.set_value(LOW);
-    pros::delay(250);
-    drivePID(-5, 60, 600);
-    liftToPreset(0, false, 1000, 100);
-    chassis.turnToHeading(150, 500);
-    chassis.moveToPose(4.541, -23.386, 180 ,1500, {.lead=0.8,.maxSpeed = 100}, true);
-    drivePID(2, 20, 500);
-    clamp.set_value(HIGH);
-    pros::delay(250);
-    liftToPreset(2, true, 1000, 80);
-    drivePID(-3, 20, 500);
-    chassis.turnToHeading(0, 500, {.maxSpeed = 40});
-    drivePID(5, 50, 800);
-    clamp.set_value(LOW);
-    pros::delay(250);
-    drivePID(-5, 127, 500);
-    liftToPreset(0, false, 1000, 100);
-    chassis.moveToPose(-23.81, 1.138, 180 ,1500, {.forwards = false, .lead = 0.2, .maxSpeed = 100}, true);
-    drivePID(4, 20, 500);
-    clamp.set_value(HIGH);
-    pros::delay(250);
-    drivePID(-3, 20, 500);
-    liftToPreset(3, true, 500, 40);
-    chassis.turnToHeading(0, 1500,{.maxSpeed = 20});
-    drivePID(2, 20, 400);
-    clamp.set_value(LOW);
-    pros::delay(250);
-    drivePID(-3, 50, 500);
-    liftToPreset(0, false, 1000, 127);
-    chassis.moveToPose(-2.214, 1.123, 90 ,1500, {.forwards = false, .lead=0.2,.maxSpeed = 100}, true);
-}
 void threecup1goal(int i){
     chassis.setPose(0, 0, 0);
     drivePID(-2, 60, 500);
@@ -307,20 +139,10 @@ void threecup1goal(int i){
     liftToPreset(0, false, 1000, 127);
 }
 void PIDTesting(int i){
-    /*drivePID(24, 80, 2000);
-    pros::delay(5000);
-    chassis.turnToHeading(90, 800);
-    pros::delay(3000);
-    chassis.turnToHeading(180, 500);\
-    
-    chassis.moveToPose(0, 24, 0, 2000);
-    chassis.moveToPose(24, 24, 90, 2000);
-    pros::delay(5000);
-    chassis.moveToPose(0, 0, -90, 5000);
-*/
-chassis.setPose(0,0,70);
-liftToPreset(1, false, 1000, 127);
-drivePID(24, 40, 5000);
+chassis.setPose(0, 0, 0);
+chassis.moveToPose(0, 24, 0, 2250);
+chassis.turnToHeading(90, 500);
+chassis.moveToPose(24, 24, 90, 2250);
 }
 void left3Pin(int i){
     chassis.setPose(0,0,0);
@@ -548,4 +370,356 @@ void skills(int i){
     clamp.set_value(HIGH);
     pros::delay(250);
 
+}
+
+
+
+
+
+// ----------------- Vex Autons ---------------
+void left6Pin(int i){
+    chassis.setPose(62.568, -0.771, 270);
+    toggle();
+    liftToPreset(1, true, 500, 127);
+    chassis.moveToPose(47.845, 20, 0, 1800, {.lead=0.3}, false);
+    liftToPreset(0, false, 500, 127);
+    clamp.set_value(LOW);
+    pros::delay(250);
+    chassis.moveToPose(47.222, 9.182, 0, 1000, {false, }, true);
+    chassis.turnToHeading(50, 700);
+    chassis.moveToPose(61.647, 21.667, 75, 1500, {.lead=0.2, .minSpeed=90}, false);
+    clamp.set_value(HIGH);
+    pros::delay(250);
+    chassis.turnToHeading(50, 800);
+    chassis.moveToPose(54.688, -2.845, 75, 1300, {false}, false);
+    chassis.turnToHeading(180, 800);
+    liftToPreset(2, false, 500, 127);
+    chassis.moveToPose(47.441, -16.736, 180, 1500, {.lead=0.2, .minSpeed=90}, false);
+    liftToPreset(0, false, 500, 127);
+    clamp.set_value(LOW);
+    pros::delay(250);
+    chassis.moveToPose(47.441, -6.37, 180, 1000, {false}, false);
+    chassis.turnToHeading(145, 800);
+    chassis.moveToPose(61.75, -19.846, 125, 1500, {.lead=0.2, .minSpeed=90}, false);
+    clamp.set_value(HIGH);
+    pros::delay(250);
+    chassis.moveToPose(47.234, -2.012, 125, 1500, {false}, false);
+    chassis.turnToHeading(0, 800);
+    liftToPreset(2, false, 500, 127);
+    chassis.moveToPose(47.234, 16.233, 0, 1500, {.lead=0.2, .minSpeed=90}, false);
+    liftToPreset(0, false, 500, 127);
+    clamp.set_value(LOW);
+    pros::delay(250);
+    chassis.moveToPose(47.234, 6.905, 0, 1500, {false}, false);
+    chassis.turnToHeading(310, 800);
+    chassis.moveToPose(35.773, 14.034, 310, 1500, {.lead=0.2, .minSpeed=90, .earlyExitRange = 4}, false);
+    chassis.moveToPose(28.787, 18.691, 310, 1500, {.lead=0.2, .maxSpeed=70}, false);
+    clamp.set_value(HIGH);
+    pros::delay(250);
+    liftToPreset(2, false, 500, 127);
+    chassis.moveToPose(23.801, 39.254, 0, 1500, {.lead=0.2, .minSpeed=90}, false);
+    liftToPreset(0, false, 500, 127);
+    clamp.set_value(LOW);
+    pros::delay(250); 
+    chassis.moveToPose(23.801, 28.886, 0, 1500, {false}, false);
+    chassis.turnToHeading(65, 800);
+    chassis.moveToPose(36.161, 37.601, 45, 1500, {.lead=0.2, .minSpeed=90, .earlyExitRange = 4}, false);
+    chassis.moveToPose(41.842, 42.78, 45, 1500, {.lead=0.2, .maxSpeed=70}, false);
+    clamp.set_value(HIGH);
+    pros::delay(250);
+    liftToPreset(3, false, 500, 127);
+    chassis.moveToPose(47.027, 30.545, 180, 1500, {.lead=0.4, .minSpeed=90}, false);
+    liftToPreset(2, false, 500, 127);
+    clamp.set_value(LOW);
+    drivePID(-6, 70, 500);
+}
+void left4Pin(int i){
+    chassis.setPose(62.568, -0.771, 270);
+    toggle();
+    liftToPreset(1, true, 500, 127);
+    drivePID(16.3, 80, 1000);
+    chassis.turnToHeading(0, 800);
+    drivePID(18, 80, 1500);
+    liftToPreset(0, false, 500, 127);
+    clamp.set_value(HIGH);
+    pros::delay(250);
+    drivePID(-7, 80, 600);
+    chassis.turnToHeading(-45, 800);
+    drivePID(15, 80, 1000);
+    drivePID(5, 30, 500);
+    clamp.set_value(LOW);
+    pros::delay(250);
+    liftToPreset(2, false, 500, 127);
+    chassis.turnToHeading(70, 800);
+    drivePID(20, 80, 1500);
+    liftToPreset(0, false, 500, 127);
+    clamp.set_value(HIGH);
+    pros::delay(250);
+    chassis.turnToHeading(90, 800);
+    drivePID(-22, 80, 1000);
+    chassis.turnToHeading(45, 800);
+    drivePID(15, 40, 1000);
+    clamp.set_value(LOW);
+    pros::delay(250);
+    liftToPreset(3, false, 500, 127);
+    chassis.turnToHeading(195, 800);
+    drivePID(18, 80, 1000);
+    liftToPreset(0, false, 500, 127);
+    clamp.set_value(HIGH);
+    pros::delay(250);
+
+}
+static const uint32_t NR_ML_UNTIL_MS      = 40000;  // don't start another NR matchload trip after this
+static const uint32_t WALL_STACK_UNTIL_MS = 49000;  // don't start the wall stack after this
+static const uint32_t PARK_UNTIL_MS       = 56000;  // only park if there's still time
+
+static void setDown(int preset){
+    liftToPreset(preset == 2 ? 0 : (preset > 0 ? preset - 1 : 0), false, 400, 127);
+    clamp.set_value(LOW);
+    pros::delay(200);
+}
+
+// From the R north place pose (46.9, 30.6, 180) into the top loader, grab, back out
+static void loaderFromR(){
+    chassis.moveToPose(46.9, 40.0, 180, 800, {.forwards=false}, false);
+    liftToPreset(0, false, 500, 127);
+    chassis.turnToHeading(40, 600);
+    chassis.moveToPose(61.5, 59.2, 90, 1500, {.lead=0.3, .minSpeed=40}, false);
+    clamp.set_value(HIGH);
+    pros::delay(250);
+    chassis.moveToPose(52.0, 58.5, 90, 800, {.forwards=false}, false);
+}
+
+// From the NR north place pose (47.441, -16.736, 180) up the west lane into the top loader
+static void loaderFromNR(){
+    chassis.moveToPose(47.441, -8.0, 180, 800, {.forwards=false}, false);
+    liftToPreset(0, false, 500, 127);
+    chassis.turnToHeading(320, 700);
+    chassis.moveToPose(34.0, 2.0, 0, 1500, {.lead=0.3, .minSpeed=90, .earlyExitRange=4}, false);
+    chassis.moveToPose(34.0, 34.0, 0, 1500, {.minSpeed=90, .earlyExitRange=4}, false);
+    chassis.moveToPose(61.5, 59.2, 90, 1800, {.lead=0.3, .minSpeed=40}, false);
+    clamp.set_value(HIGH);
+    pros::delay(250);
+    chassis.moveToPose(52.0, 58.5, 90, 800, {.forwards=false}, false);
+}
+
+// Backed out of the loader -> R north place pose
+static void placeR(int preset){
+    liftToPreset(preset, false, 500, 127);
+    chassis.turnToHeading(200, 700);
+    chassis.moveToPose(46.9, 30.6, 180, 1500, {.lead=0.3, .maxSpeed=100}, false);
+    setDown(preset);
+}
+
+// Backed out of the loader -> down the west lane -> NR north place pose
+static void placeNR(int preset){
+    chassis.turnToHeading(216, 700);
+    chassis.moveToPose(34.0, 34.0, 180, 1500, {.lead=0.2, .minSpeed=90, .earlyExitRange=4}, false);
+    chassis.moveToPose(34.0, 0.0, 180, 1500, {.minSpeed=90, .earlyExitRange=4}, false);
+    liftToPreset(preset, false, 500, 127);
+    chassis.moveToPose(47.441, -16.736, 180, 1500, {.lead=0.4, .maxSpeed=80}, false);
+    setDown(preset);
+}
+
+void vexSkills(int i){
+    uint32_t t0 = pros::millis();
+    auto elapsed = [&]() { return pros::millis() - t0; };
+
+    // ---------- 1. toggle + preload -> R (level 1) ----------
+    chassis.setPose(62.568, -0.771, 270);
+    liftToPreset(1, false, 500, 127);
+    toggle();                                                                          // right-wall toggle -> red
+    chassis.moveToPose(47.845, 16.233, 0, 1000, {.lead=0.2, .minSpeed=90}, false);     // R from the south
+    liftToPreset(0, false, 500, 127);
+    clamp.set_value(LOW);
+    pros::delay(200);
+
+    // ---------- 2. corner pin (46.9, 47.5) -> R (level 2) ----------
+    // Up the WEST side of R (x ~ 35), grab from the south-west, place on R from the north.
+    chassis.moveToPose(47.845, 6.9, 0, 1000, {.forwards=false}, false);
+    chassis.turnToHeading(310, 700);
+    chassis.moveToPose(35.0, 16.0, 340, 1500, {.lead=0.2, .minSpeed=90, .earlyExitRange=4}, false);
+    chassis.moveToPose(35.0, 32.0, 20, 1500, {.lead=0.2, .minSpeed=90, .earlyExitRange=4}, false);
+    chassis.moveToPose(41.842, 42.78, 45, 1200, {.lead=0.2, .maxSpeed=70}, false);
+    clamp.set_value(HIGH);
+    pros::delay(250);
+    liftToPreset(2, false, 500, 127);
+    chassis.moveToPose(47.027, 30.545, 180, 1500, {.lead=0.4, .minSpeed=90}, false);
+    setDown(2);
+
+    // ---------- 3. TOP loader x3 -> R (levels 3, 4, 5), matchloads CUP ON THE BOTTOM ----------
+    for (int preset = 3; preset <= 5; preset++) {
+        loaderFromR();
+        placeR(preset);
+    }
+
+    // ---------- 4. TOP loader -> EMPTY NR via the west lane, matchloads FACE DOWN ----------
+    int nrLevel = 1;                       // 1st pin goes straight into the goal (preload height)
+    bool atNR = false;
+    while (nrLevel <= 3 && elapsed() < NR_ML_UNTIL_MS) {
+        if (atNR) loaderFromNR(); else loaderFromR();
+        placeNR(nrLevel);
+        nrLevel++;
+        atNR = true;
+    }
+
+    // ---------- 5. UPPER wall stack (68.5, 23.6) -> R (level 6), LAST grab ----------
+    // R's top is a pin, so the wall stack's cup goes on it. Uses your tuned left6Pin poses.
+    if (atNR && elapsed() < WALL_STACK_UNTIL_MS) {
+        chassis.moveToPose(47.441, -4.501, 180, 1000, {.forwards=false}, false);
+        liftToPreset(0, false, 500, 127);
+        chassis.turnToHeading(30, 700);
+        chassis.moveToPose(61.647, 21.667, 75, 1500, {.lead=0.2, .maxSpeed=80}, false);
+        clamp.set_value(HIGH);
+        pros::delay(250);
+        chassis.moveToPose(50.0, 4.0, 40, 1200, {.forwards=false, .lead=0.2}, false);
+        chassis.turnToHeading(0, 700);
+        liftToPreset(6, false, 500, 127);
+        chassis.moveToPose(47.234, 16.233, 0, 1500, {.lead=0.2, .maxSpeed=80}, false);  // R from the south
+        setDown(6);                                                                      // R is now 6 high
+
+        // ---------- 6. PARK IN MIDFIELD (+8), if there's time ----------
+        // (12, 12) puts the robot inside the diamond, clear of the corner pins at
+        // (23.5, 0) and (0, 23.5).
+        if (elapsed() < PARK_UNTIL_MS) {
+            chassis.moveToPose(47.234, 6.0, 0, 800, {.forwards=false}, false);
+            liftToPreset(0, false, 500, 127);
+            chassis.turnToHeading(275, 700);
+            chassis.moveToPose(12.0, 12.0, 270, 1500, {.lead=0.2, .maxSpeed=100}, false);
+        }
+    }
+}
+
+void awpStack(int side){
+startRoute(side);
+preloadToAllianceGoal(side);
+pickUp(YELLOW_PIN, side);                       // about 43 degrees, passes 16" from our Goal
+scoreOn(ALLIANCE_GOAL, ALLIANCE_STACK_PRESET, side);
+pickUp(MID_PIN, side);
+scoreOn(NEUTRAL_GOAL, NEUTRAL_STACK_PRESET, side);   // passes 20" from the Pins on the Autonomous Line
+}
+
+void redLoaderSideOneGoal(int i){
+    chassis.setPose(0,0,0);
+    drivePID(4, 100, 600);
+    drivePID(-7, 100, 600);
+    drivePID(4, 100, 600);
+    drivePID(-7, 100, 600);
+    liftToPreset(3,false, 1000, 127);
+   // drivePID(12, 127, 1500);
+    //chassis.turnToHeading(90, 500);
+    //drivePID(16.3, 100, 1500);
+    chassis.moveToPose(17.8, 14.5, 90 ,1800, {.lead=0.2}, false);
+    drivePID(3.8, 100, 600);
+    liftToPreset(2, true, 400, 80);
+    //pros::delay(250);
+    clamp.set_value(LOW);
+    pros::delay(250);
+    drivePID(-6, 60, 600);
+    liftToPreset(0, true, 500, 127);
+    chassis.turnToHeading(138, 500);
+    drivePID(13, 50, 1700);
+    chassis.swingToHeading(180, DriveSide::RIGHT, 1300, {}, false);
+    clamp.set_value(HIGH);
+    pros::delay(250);
+    liftToPreset(3, false, 1000, 80);
+    chassis.turnToHeading(120, 900);
+    drivePID(12, 100, 500);
+    drivePID(-15, 50, 4000);
+    chassis.turnToHeading(90, 700, {.maxSpeed = 90});
+    drivePID(9.5, 50, 1500);
+    liftToPreset(2, false, 1000, 80);
+    //liftToPreset(1, false, 1000, 80);
+    clamp.set_value(LOW);
+    pros::delay(250);
+    drivePID(-6, 100, 500);
+    chassis.turnToHeading(-80, 500);
+   // drivePID(24, 100, 1000);
+   // chassis.turnToHeading(135, 500);
+   // drivePID(90, 100, 1000);
+    /*chassis.moveToPose(42.978, 6.38, 30 ,1500, {.lead=0.2,.maxSpeed = 100}, true);
+    drivePID(3, 30, 500);
+    clamp.set_value(HIGH);
+    pros::delay(250);
+    liftToPreset(4, true, 1000, 40);
+    chassis.moveToPose(30.884, 16.005, -90 ,1500, {.lead=0.3,.maxSpeed = 40}, true);
+    clamp.set_value(LOW);
+*/
+}
+void leftSideOneGoal(int i){
+    chassis.setPose(0,0,0);
+    drivePID(4, 100, 600);
+    drivePID(-7, 100, 600);
+    drivePID(4, 100, 600);
+    drivePID(-7, 100, 600);
+    liftToPreset(2,false, 1000, 127);
+   // drivePID(12, 127, 1500);
+    //chassis.turnToHeading(90, 500);
+    //drivePID(16.3, 100, 1500);
+    chassis.moveToPose(-18.1, 14.8, -90 ,1800, {.lead=0.2}, false);
+    drivePID(3.8, 100, 600);
+    liftToPreset(1, true, 400, 80);
+    //pros::delay(250);
+    clamp.set_value(LOW);
+    pros::delay(250);
+    drivePID(-6, 60, 600);
+    liftToPreset(0, true, 500, 127);
+    chassis.turnToHeading(-140, 500);
+    drivePID(15, 50, 1700);
+    chassis.swingToHeading(180, DriveSide::RIGHT, 1300, {}, false);
+    clamp.set_value(HIGH);
+    pros::delay(250);
+    liftToPreset(3, false, 1000, 80);
+    chassis.turnToHeading(-120, 900);
+    drivePID(12, 100, 500);
+    drivePID(-15, 50, 4000);
+    chassis.turnToHeading(-90, 700, {.maxSpeed = 90});
+    drivePID(9.5, 50, 1500);
+    liftToPreset(2, false, 1000, 80);
+    //liftToPreset(1, false, 1000, 80);
+    clamp.set_value(LOW);
+    pros::delay(250);
+    drivePID(-6, 100, 500);
+    chassis.turnToHeading(-30, 500);
+    drivePID(24, 100, 1000);
+    chassis.turnToHeading(-135, 500);
+    drivePID(90, 100, 1000);
+}
+void loaderSide2Goal(int i){
+    chassis.setPose(0,0,0);
+    drivePID(-3, 60, 500);
+    liftToPreset(1, false, 1000, 127);
+    drivePID(16, 100, 1000);
+    chassis.turnToHeading(90, 500);
+    drivePID(15.5, 100, 1000);
+    clamp.set_value(LOW);
+    pros::delay(250);
+    drivePID(-5, 60, 600);
+    liftToPreset(0, false, 1000, 100);
+    chassis.turnToHeading(150, 500);
+    chassis.moveToPose(4.541, -23.386, 180 ,1500, {.lead=0.8,.maxSpeed = 100}, true);
+    drivePID(2, 20, 500);
+    clamp.set_value(HIGH);
+    pros::delay(250);
+    liftToPreset(2, true, 1000, 80);
+    drivePID(-3, 20, 500);
+    chassis.turnToHeading(0, 500, {.maxSpeed = 40});
+    drivePID(5, 50, 800);
+    clamp.set_value(LOW);
+    pros::delay(250);
+    drivePID(-5, 127, 500);
+    liftToPreset(0, false, 1000, 100);
+    chassis.moveToPose(-23.81, 1.138, 180 ,1500, {.forwards = false, .lead = 0.2, .maxSpeed = 100}, true);
+    drivePID(4, 20, 500);
+    clamp.set_value(HIGH);
+    pros::delay(250);
+    drivePID(-3, 20, 500);
+    liftToPreset(3, true, 500, 40);
+    chassis.turnToHeading(0, 1500,{.maxSpeed = 20});
+    drivePID(2, 20, 400);
+    clamp.set_value(LOW);
+    pros::delay(250);
+    drivePID(-3, 50, 500);
+    liftToPreset(0, false, 1000, 127);
+    chassis.moveToPose(-2.214, 1.123, 90 ,1500, {.forwards = false, .lead=0.2,.maxSpeed = 100}, true);
 }

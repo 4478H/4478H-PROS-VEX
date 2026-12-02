@@ -11,10 +11,12 @@ struct AutonRoutine {
 // Alliance color, true = red
 bool red = false;
 
-AutonSelector::AutonSelector(const AutonRoutine* routinesArray, size_t routineCount, bool combineTesting,
-                             const AutonRoutine* extraRoutinesArray, size_t extraCount) {
+AutonSelector::AutonSelector(const std::string& name, const AutonRoutine* routinesArray, size_t routineCount,
+                             bool combineTesting,
+                             const AutonRoutine* extraRoutinesArray, size_t extraCount)
+    : listName(name) {
     // Route the robot starts on, numbered from 1 (4 = the 4th route in the list)
-    currentSelection = 1;
+    currentSelection = 6;
 
     for (size_t i = 0; i < routineCount; i++) {
         if (routinesArray[i].func == nullptr) {
@@ -42,7 +44,8 @@ void AutonSelector::displaySelectionBrain() {
         return;
     }
     pros::lcd::clear_line(7);
-    pros::lcd::print(7, "Alliance: %s", red ? "Red" : "Blue");
+    pros::lcd::print(7, "%s Autons  %d/%d  (center = switch list)", listName.c_str(),
+                     currentSelection, (int)routines.size());
     pros::lcd::clear_line(6);
     pros::lcd::print(6, "%s", routines[currentSelection - 1].displayName.c_str());
 }
@@ -72,24 +75,27 @@ int AutonSelector::getRoutineCount() const {
     return routines.size();
 }
 
-// Routes that show up in the selector, in order
+// Routes that show up in each list, in order
 // Format: {name shown on the brain, route function, parameter}
-const AutonRoutine COMPETITION_ROUTINES[] = {
+// Each list needs at least one route in it
+
+// ---------------- VEX routes ----------------
+const AutonRoutine VEX_ROUTINES[] = {
     // Override routes: 1 = start on your Alliance Station wall (Q1), -1 = start on the side wall (Q2)
     // Red and blue use the same routes
-    /*
     {"Red Loader Side", redLoaderSideOneGoal, 1},
     {"Loader Side 2 Goal", loaderSide2Goal, 1},
-    {"Q1 Toggle + Preload", togglePreload, 1},
-    {"Q2 Toggle + Preload", togglePreload, -1},
-    {"Q1 Preload + Stack", togglePreloadStack, 1},
-    {"Q2 Preload + Stack", togglePreloadStack, -1},
     // only one robot per Alliance can run AWP Stack, see auton_routes.cpp
     {"Q1 AWP Stack", awpStack, 1},
     {"Q2 AWP Stack", awpStack, -1},
-    {"Toggle Only", toggleOnly, 1},
     {"left side", leftSideOneGoal, 1},
-    */
+    {"Left 6 Pin", left6Pin, 1},
+    {"3 Cup 1 Goal", threecup1goal, 1},
+    {"VEX Skills", vexSkills, 1},
+};
+
+// ---------------- RECF routes ----------------
+const AutonRoutine RECF_ROUTINES[] = {
     {"PID Testing", PIDTesting, 1},
     {"left 3 pin", left3Pin, 1},
     {"right 3 pin", right3Pin, 1},
@@ -98,4 +104,12 @@ const AutonRoutine COMPETITION_ROUTINES[] = {
     {"left alliance", leftAlliance, 1},
 };
 
-AutonSelector competitionSelector(COMPETITION_ROUTINES, sizeof(COMPETITION_ROUTINES) / sizeof(COMPETITION_ROUTINES[0]));
+AutonSelector vexSelector("VEX", VEX_ROUTINES, sizeof(VEX_ROUTINES) / sizeof(VEX_ROUTINES[0]));
+AutonSelector recfSelector("RECF", RECF_ROUTINES, sizeof(RECF_ROUTINES) / sizeof(RECF_ROUTINES[0]));
+
+// The list the robot boots into
+AutonSelector* activeSelector = &vexSelector;
+
+void switchAutonList() {
+    activeSelector = (activeSelector == &vexSelector) ? &recfSelector : &vexSelector;
+}
