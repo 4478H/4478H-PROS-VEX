@@ -37,6 +37,8 @@ extern MotorGroup toggleMotors; // 2 half motor toggles, run together
 // ---------------- Sensors ----------------
 extern Imu imu;
 extern Distance backDistance;
+extern Distance clawDistance;
+extern Distance rightDistance;
 extern Optical colorSens;
 // extern adi::DigitalIn autonLimitSwitch; // press to cycle through auton routes
 

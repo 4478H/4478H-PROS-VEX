@@ -16,7 +16,7 @@ AutonSelector::AutonSelector(const std::string& name, const AutonRoutine* routin
                              const AutonRoutine* extraRoutinesArray, size_t extraCount)
     : listName(name) {
     // Route the robot starts on, numbered from 1 (4 = the 4th route in the list)
-    currentSelection = 6;
+    currentSelection = 7;
 
     for (size_t i = 0; i < routineCount; i++) {
         if (routinesArray[i].func == nullptr) {
@@ -89,7 +89,8 @@ const AutonRoutine VEX_ROUTINES[] = {
     {"Q1 AWP Stack", awpStack, 1},
     {"Q2 AWP Stack", awpStack, -1},
     {"left side", leftSideOneGoal, 1},
-    {"Left 6 Pin", left6Pin, 1},
+    {"Close 4 Pin", close4Pin, 1},
+    {"Far 4 Pin", far4Pin, 1},
     {"3 Cup 1 Goal", threecup1goal, 1},
     {"VEX Skills", vexSkills, 1},
 };
@@ -97,6 +98,7 @@ const AutonRoutine VEX_ROUTINES[] = {
 // ---------------- RECF routes ----------------
 const AutonRoutine RECF_ROUTINES[] = {
     {"PID Testing", PIDTesting, 1},
+    {"Wall Test", wallTest, 1},
     {"left 3 pin", left3Pin, 1},
     {"right 3 pin", right3Pin, 1},
     {"left 3 pin mid rush", left3PinMidRush, 1},

@@ -53,5 +53,15 @@ extern void placePin(int preset, double approachDist = 6);
 extern void triggerToggleHolder();
 // Spins the motorized toggles for TOGGLE_TIME ms (set in movement.cpp), then stops
 extern void toggle();
+// Use right after an async move, stops it when the claw sensor sees a Pin
+extern void stopAtPin(int pinDist);
+// Closes the clamp and lifts it a little, use after grabbing a Pin in auton
+extern void grab();
+// Grabs in the background when the claw sensor sees a Pin and stops the current move, the route keeps running
+extern void grabPin(int pinDist, int timeout);
+// Pauses until a background grabPin has grabbed or given up
+extern void waitForGrab();
+// Resets x and y off the Goal or loader the claw is on, keeps heading (works at any angle)
+extern void resetOnGoal(float x, float y);
 
 #endif

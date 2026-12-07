@@ -145,13 +145,18 @@ void competition_initialize()
 // ---------------- Drive curve ----------------
 // Gives finer control at low joystick values while keeping full power at the top
 const double EXPONENTIAL_POWER = 2.2; // how aggressive the curve is, 1 = straight line
-// Scales the curve so full stick = exactly 100%
-const double SMOOTHING_DENOMINATOR = pow(100, EXPONENTIAL_POWER - 1);
+const double DEADBAND = 3.0;          // stick % to ignore so stick drift doesn't move the motors
+const double MIN_OUTPUT = 8.0;        // smallest % that actually moves the robot, so there's no dead zone
 
 double logDriveJoystick(double joystickPCT)
 {
     double magnitude = fabs(joystickPCT);
-    double smoothedValue = pow(magnitude, EXPONENTIAL_POWER) / SMOOTHING_DENOMINATOR;
+    if (magnitude < DEADBAND) return 0;
+
+    // 0 to 1 for the part of the stick past the deadband
+    double stick = (magnitude - DEADBAND) / (100 - DEADBAND);
+    // starts at MIN_OUTPUT and curves up to 100% at full stick
+    double smoothedValue = MIN_OUTPUT + (100 - MIN_OUTPUT) * pow(stick, EXPONENTIAL_POWER);
     return joystickPCT >= 0 ? smoothedValue : -smoothedValue; // put the sign back
 }
 
@@ -175,6 +180,19 @@ void handlePrecisionMode()
     if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_Y)) {
         precisionMode = !precisionMode;
         controller.rumble(precisionMode ? "." : "-"); // short = on, long = off
+    }
+}
+
+// ---------------- Voltage drive ----------------
+// Press X to switch the drive between velocity and voltage so the driver can compare
+// Velocity: same speed no matter the battery, voltage: reacts faster and feels snappier
+bool voltageDrive = false;
+
+void handleVoltageDrive()
+{
+    if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_X)) {
+        voltageDrive = !voltageDrive;
+        controller.rumble(voltageDrive ? "..." : "---"); // three short = voltage, three long = velocity
     }
 }
 
@@ -229,23 +247,61 @@ void applyLiftLimit(double &left, double &right, double t)
     }
 }
 
+// ---------------- Arcade drive ----------------
+// Press RIGHT to switch between tank and arcade so the driver can compare
+// Arcade: left stick up/down drives, right stick left/right turns
+bool arcadeDrive = false;
+const double TURN_SCALE = 0.8; // turning strength in arcade (80% of full), lower = easier to drive straight
+
+void handleArcadeToggle()
+{
+    if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_RIGHT)) {
+        arcadeDrive = !arcadeDrive;
+        controller.rumble(arcadeDrive ? ".-" : "-."); // short long = arcade, long short = tank
+    }
+}
+
+// Turns the sticks into left and right side percents for arcade
+void arcadeSides(double &left, double &right)
+{
+    // -127..127 to percent, then the same log curve as tank
+    double throttle = logDriveJoystick(controller.get_analog(pros::E_CONTROLLER_ANALOG_LEFT_Y) / 1.27);
+    double turn = logDriveJoystick(controller.get_analog(pros::E_CONTROLLER_ANALOG_RIGHT_X) / 1.27) * TURN_SCALE;
+
+    left = throttle + turn;
+    right = throttle - turn;
+
+    // Full throttle plus a turn adds up past 100%, so scale both sides down
+    // together. That keeps the turn instead of one side just maxing out
+    double biggest = std::max(fabs(left), fabs(right));
+    if (biggest > 100) {
+        left = left / biggest * 100;
+        right = right / biggest * 100;
+    }
+}
+
 // ---------------- Driver controls ----------------
 
 // Tank drive: left stick drives the left side, right stick the right side
+// Arcade drive if arcadeDrive is on (press RIGHT)
 void handleDriveTrain()
 {
     static double prevLeft = 0;
     static double prevRight = 0;
 
-    double leftY = controller.get_analog(pros::E_CONTROLLER_ANALOG_LEFT_Y);
-    double rightY = controller.get_analog(pros::E_CONTROLLER_ANALOG_RIGHT_Y);
+    double leftY;
+    double rightY;
 
-    // -127..127 to percent
-    leftY /= 1.27;
-    rightY /= 1.27;
+    if (arcadeDrive) {
+        arcadeSides(leftY, rightY);
+    } else {
+        // -127..127 to percent
+        leftY = controller.get_analog(pros::E_CONTROLLER_ANALOG_LEFT_Y) / 1.27;
+        rightY = controller.get_analog(pros::E_CONTROLLER_ANALOG_RIGHT_Y) / 1.27;
 
-    leftY = logDriveJoystick(leftY);
-    rightY = logDriveJoystick(rightY);
+        leftY = logDriveJoystick(leftY);
+        rightY = logDriveJoystick(rightY);
+    }
 
     // Percent to rpm for the blue (600 rpm) cartridge
     leftY *= 6;
@@ -274,8 +330,14 @@ void handleDriveTrain()
         prevRight = rightY;
     }
 
-    left_motors.move_velocity(leftY);
-    right_motors.move_velocity(rightY);
+    if (voltageDrive) {
+        // rpm to millivolts, 600 rpm = 12000 mV
+        left_motors.move_voltage(leftY * 20);
+        right_motors.move_voltage(rightY * 20);
+    } else {
+        left_motors.move_velocity(leftY);
+        right_motors.move_velocity(rightY);
+    }
 }
 
 // R1 intake, R2 bottom out / top in, L1 intake with the top stage slowed
@@ -354,6 +416,8 @@ void opcontrol()
 
     while (true) {
         handlePrecisionMode();
+        handleVoltageDrive();
+        handleArcadeToggle();
         handleLiftLimitToggle();
         handleDriveTrain();
         // Off this season, their buttons are used by: lift (R1 up, R2 down, DOWN to 0), clamp (L2),

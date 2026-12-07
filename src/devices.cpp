@@ -36,13 +36,18 @@ pros::Imu imu(8);
 // Optical sensor is NOT on the robot right now. Port 21 is the right half lift motor.
 // Kept only so colorSort.cpp still compiles; nothing calls it. Give it a free port if it goes back on.
 pros::Optical colorSens(21);
-pros::Distance backDistance(1);
+// Back distance sensor is NOT on the robot right now. Port 1 is the RIGHT distance sensor.
+// Kept only so opticalAlign.cpp still compiles; nothing calls alignToLongGoal().
+// If you call it, it will read the right sensor. Give it a free port if the back sensor goes back on.
+pros::Distance backDistance(21);
+pros::Distance clawDistance(11);  // front claw sensor
+pros::Distance rightDistance(1);   // right side, used by wallReset.cpp
 // adi::DigitalIn autonLimitSwitch('G'); // not on the robot right now  
 
 // ---------------- Pneumatics ----------------
 adi::Port clamp('B', E_ADI_DIGITAL_OUT);
 adi::Port wing('H', E_ADI_DIGITAL_OUT);
-adi::Port toggleHolder('A', E_ADI_DIGITAL_OUT);
+adi::Port toggleHolder('C', E_ADI_DIGITAL_OUT);
 
 // ---------------- LemLib setup ----------------
 Drivetrain drivetrain(&left_motors,  // left motor group
@@ -77,7 +82,7 @@ ControllerSettings lateral_controller(12.2,  // proportional gain (kP)
                                       100, // small error range timeout, in milliseconds
                                       3, // large error range, in inches
                                       500, // large error range timeout, in milliseconds
-                                      20   // maximum acceleration (slew)
+                                      8   // maximum acceleration (slew)
 );
 
 // Angular (turning) PID controller

@@ -359,9 +359,9 @@ void triggerToggleHolder()
 
 // ---------------- Motorized toggles (auton) ----------------
 // TUNE: how long the toggle motors spin each time toggle() is called
-const int TOGGLE_TIME = 500;    // ms
+const int TOGGLE_TIME = 250;    // ms
 // TUNE: out of 127, make it negative to spin the other way
-const int TOGGLE_SPEED = 127;
+const int TOGGLE_SPEED = 100;
 
 // Spins both toggle motors for TOGGLE_TIME, then stops them
 void toggle()
@@ -369,4 +369,70 @@ void toggle()
     toggleMotors.move(TOGGLE_SPEED);
     pros::delay(TOGGLE_TIME);
     toggleMotors.brake();
+}
+
+// Stops the drive as soon as the claw sensor sees a Pin
+// pinDist: what the claw sensor reads (mm) with a Pin in the claw
+void stopAtPin(int pinDist)
+{
+    while (chassis.isInMotion()) {
+        if (clawDistance.get() < pinDist) {
+            chassis.cancelMotion();
+            return;
+        }
+        pros::delay(10);
+    }
+}
+
+// Closes the clamp, then raises the lift a little so the Pin and Cup clear the floor
+void grab()
+{
+    clamp.set_value(HIGH);
+    pros::delay(250);
+    liftToPosition(25, 250, 127);
+}
+
+// True while a grabPin is watching for a Pin in the background
+std::atomic<bool> grabRunning(false);
+
+// Watches the claw sensor in the background, when it sees a Pin it stops the
+// current LemLib move and grabs. The route keeps running while it waits
+// pinDist: what the claw sensor reads (mm) with a Pin in the claw, timeout: ms to keep looking
+void grabPin(int pinDist, int timeout)
+{
+    grabRunning = true;
+    pros::Task([=] {
+        uint32_t start = pros::millis();
+        while (pros::millis() - start < (uint32_t)timeout) {
+            if (clawDistance.get() < pinDist) {
+                chassis.cancelMotion();  // stop driving so we don't push the Pin away
+                grab();
+                break;
+            }
+            pros::delay(10);
+        }
+        grabRunning = false;
+    });
+}
+
+// Pauses until a grabPin running in the background has grabbed or given up
+void waitForGrab()
+{
+    while (grabRunning) {
+        pros::delay(10);
+    }
+}
+
+// Inches from the middle of the robot to the middle of the claw
+// TODO: measure this on the robot
+const float CLAW_DIST = 7.0;
+
+// Resets x and y off whatever the claw is sitting on (a Goal or the loader), keeps the heading
+// Works at any angle, not just straight on
+// x, y: the middle of the Goal (or loader Pin) on the field
+void resetOnGoal(float x, float y)
+{
+    float theta = chassis.getPose().theta;
+    float rad = theta * M_PI / 180.0;
+    chassis.setPose(x - CLAW_DIST * sin(rad), y - CLAW_DIST * cos(rad), theta);
 }
