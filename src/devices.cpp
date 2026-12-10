@@ -28,7 +28,7 @@ pros::Motor topStage{2, pros::MotorGearset::green};
 pros::MotorGroup intake({11, 2});
 // 2 motorized toggles on 5.5W half motors, held L1 spins both together
 // TODO: put in the real ports, make one negative if it spins the wrong way
-pros::MotorGroup toggleMotors({5, -4}, pros::MotorGearset::green);
+pros::MotorGroup toggleMotors({5, 4}, pros::MotorGearset::green);
 
 // ---------------- Sensors ----------------
 pros::Imu imu(8);
@@ -86,7 +86,7 @@ ControllerSettings lateral_controller(12.2,  // proportional gain (kP)
 );
 
 // Angular (turning) PID controller
-ControllerSettings angular_controller(3.5,  // proportional gain (kP)
+ControllerSettings angular_controller(3.5,   // proportional gain (kP)
                                       0,    // integral gain (kI)
                                       19, // derivative gain (kD)
                                       0,    // anti windup

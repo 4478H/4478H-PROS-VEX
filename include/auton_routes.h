@@ -16,12 +16,7 @@ void loaderSide2Goal(int i);
 void threecup1goal(int i);
 void vexSkills(int i);
 
-// ---------------- RECF Autons ----------------
-void left3Pin(int i);
-void right3Pin(int i);
-void left3PinMidRush(int i);
-void leftAlliance(int i);
-void skills(int i);
+// RECF Autons are in recf_autons.h
 
 // ---------------- Testing ----------------
 void PIDTesting(int i);

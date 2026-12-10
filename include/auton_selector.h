@@ -20,7 +20,9 @@ private:
 
 public:
     // Copies the routes in, and the extra ones too if combineTesting is true
+    // defaultSelection = the route it starts on, numbered from 1
     AutonSelector(const std::string &name, const AutonRoutine *routinesArray, size_t routineCount,
+                  int defaultSelection = 1,
                   bool combineTesting = false,
                   const AutonRoutine *extraRoutinesArray = nullptr, size_t extraCount = 0);
 

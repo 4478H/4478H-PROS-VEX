@@ -1,5 +1,6 @@
 #include "auton_selector.h"
 #include "auton_routes.h"
+#include "recf_autons.h"
 #include "devices.h"
 
 struct AutonRoutine {
@@ -12,12 +13,10 @@ struct AutonRoutine {
 bool red = false;
 
 AutonSelector::AutonSelector(const std::string& name, const AutonRoutine* routinesArray, size_t routineCount,
+                             int defaultSelection,
                              bool combineTesting,
                              const AutonRoutine* extraRoutinesArray, size_t extraCount)
     : listName(name) {
-    // Route the robot starts on, numbered from 1 (4 = the 4th route in the list)
-    currentSelection = 7;
-
     for (size_t i = 0; i < routineCount; i++) {
         if (routinesArray[i].func == nullptr) {
             pros::lcd::clear_line(3);
@@ -35,6 +34,10 @@ AutonSelector::AutonSelector(const std::string& name, const AutonRoutine* routin
             routines.push_back(extraRoutinesArray[i]);
         }
     }
+
+    // Route the robot starts on, numbered from 1 (4 = the 4th route in the list)
+    // Falls back to the first route if the number is off the end of the list
+    currentSelection = (defaultSelection >= 1 && defaultSelection <= (int)routines.size()) ? defaultSelection : 1;
 }
 
 void AutonSelector::displaySelectionBrain() {
@@ -104,13 +107,18 @@ const AutonRoutine RECF_ROUTINES[] = {
     {"left 3 pin mid rush", left3PinMidRush, 1},
     {"Skills", skills, 1},
     {"left alliance", leftAlliance, 1},
+    {"left alliance 2 (curves)", leftAlliance2, 1},
+    {"right alliance", rightAlliance, 1},
+    {"right alliance 2 (curves)", rightAlliance2, 1},
 };
 
-AutonSelector vexSelector("VEX", VEX_ROUTINES, sizeof(VEX_ROUTINES) / sizeof(VEX_ROUTINES[0]));
-AutonSelector recfSelector("RECF", RECF_ROUTINES, sizeof(RECF_ROUTINES) / sizeof(RECF_ROUTINES[0]));
+// Last number = the route each list starts on, numbered from 1
+// If you reorder a list, update its number
+AutonSelector vexSelector("VEX", VEX_ROUTINES, sizeof(VEX_ROUTINES) / sizeof(VEX_ROUTINES[0]), 7);
+AutonSelector recfSelector("RECF", RECF_ROUTINES, sizeof(RECF_ROUTINES) / sizeof(RECF_ROUTINES[0]), 7); // 7 = left alliance
 
 // The list the robot boots into
-AutonSelector* activeSelector = &vexSelector;
+AutonSelector* activeSelector = &recfSelector;
 
 void switchAutonList() {
     activeSelector = (activeSelector == &vexSelector) ? &recfSelector : &vexSelector;

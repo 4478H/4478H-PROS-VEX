@@ -150,7 +150,7 @@ void drivePID(double fwdVal, double maxSpeedPercent, double timeout)
     const double pollingRate = 20; // ms - consistent with sister team
     
     // Exit conditions: position error only (degrees)
-    const double errorThreshold = 6.0; // degrees - position threshold
+    const double errorThreshold = 20.0; // degrees - position threshold (~0.35 in of travel, was 6 = ~0.1 in)
     int inGoal = 0;
     const int goalsNeeded = 1; // Only need 1 iteration when conditions are met for faster exit
     
@@ -388,8 +388,8 @@ void stopAtPin(int pinDist)
 void grab()
 {
     clamp.set_value(HIGH);
-    pros::delay(250);
-    liftToPosition(25, 250, 127);
+    liftToPosition(80, 300, 127);
+    pros::delay(150);
 }
 
 // True while a grabPin is watching for a Pin in the background
