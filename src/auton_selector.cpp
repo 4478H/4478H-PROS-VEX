@@ -115,7 +115,7 @@ const AutonRoutine RECF_ROUTINES[] = {
 // Last number = the route each list starts on, numbered from 1
 // If you reorder a list, update its number
 AutonSelector vexSelector("VEX", VEX_ROUTINES, sizeof(VEX_ROUTINES) / sizeof(VEX_ROUTINES[0]), 7);
-AutonSelector recfSelector("RECF", RECF_ROUTINES, sizeof(RECF_ROUTINES) / sizeof(RECF_ROUTINES[0]), 7); // 7 = left alliance
+AutonSelector recfSelector("RECF", RECF_ROUTINES, sizeof(RECF_ROUTINES) / sizeof(RECF_ROUTINES[0]), 6); // 7 = left alliance
 
 // The list the robot boots into
 AutonSelector* activeSelector = &recfSelector;

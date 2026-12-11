@@ -26,16 +26,14 @@ pros::MotorGroup Lift({7, -17, 16, -6}, pros::MotorGearset::green);
 pros::Motor bottomStage{11, pros::MotorGearset::blue};
 pros::Motor topStage{2, pros::MotorGearset::green};
 pros::MotorGroup intake({11, 2});
-// 2 motorized toggles on 5.5W half motors, held L1 spins both together
-// TODO: put in the real ports, make one negative if it spins the wrong way
-pros::MotorGroup toggleMotors({5, 4}, pros::MotorGearset::green);
+// Single toggle motor, held L1 spins it
+pros::Motor toggleMotor(4, pros::MotorGearset::green); // make the port negative if it spins the wrong way
 
 // ---------------- Sensors ----------------
 pros::Imu imu(8);
-// WARNING: port 8 is also the left middle drive motor, move this before using color sort
-// Optical sensor is NOT on the robot right now. Port 21 is the right half lift motor.
-// Kept only so colorSort.cpp still compiles; nothing calls it. Give it a free port if it goes back on.
-pros::Optical colorSens(21);
+// Optical sensor over the toggles, used by toggleToColor() in movement.cpp
+// TODO: set this to the port it's actually plugged into
+pros::Optical colorSens(20);
 // Back distance sensor is NOT on the robot right now. Port 1 is the RIGHT distance sensor.
 // Kept only so opticalAlign.cpp still compiles; nothing calls alignToLongGoal().
 // If you call it, it will read the right sensor. Give it a free port if the back sensor goes back on.

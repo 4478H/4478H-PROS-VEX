@@ -11,7 +11,7 @@ static const int LIFT_DOWN_SPEED = 95;
 
 // Preset heights in encoder degrees, index 0 is the bottom
 // TUNE: re-measure these on the cascade
-static const double LIFT_PRESETS[] = {0, 600, 1000, 1500, 700, 1000};
+static const double LIFT_PRESETS[] = {0, 600, 1000, 1500, 2000, 2500, 3000, 3500, 4000};
 static const int LIFT_PRESET_COUNT = sizeof(LIFT_PRESETS) / sizeof(LIFT_PRESETS[0]);
 
 // Turns a 0-127 speed into motor rpm (green cartridge = 200 rpm max)

@@ -24,6 +24,8 @@ extern double slew(double val, double fwdVal);
 extern double drive_kP;
 extern double drive_kI;
 extern double drive_kD;
+// Heading hold gain for drivePID, uses the IMU to stop drift. 0 turns it off
+extern double drive_heading_kP;
 
 // Drive straight using the drive motor encoders
 // fwdVal: distance in inches, negative drives backwards
@@ -53,6 +55,21 @@ extern void placePin(int preset, double approachDist = 6);
 extern void triggerToggleHolder();
 // Spins the motorized toggles for TOGGLE_TIME ms (set in movement.cpp), then stops
 extern void toggle();
+
+// ---------------- Toggle color sensor ----------------
+enum class ToggleColor { RED, BLUE, UNKNOWN };
+// Call once in initialize(), sets the optical sensor to fast readings with the LED on
+extern void initToggleSensor();
+// What color the optical sensor sees on the toggle right now
+extern ToggleColor getToggleColor();
+// Spins the toggle motors until the sensor sees wantRed's color, then brakes right away.
+// Does nothing if it's already that color. Returns true if it got there before timeout (ms).
+// If the sensor is unplugged it does the old timed toggle() instead and returns false
+extern bool toggleToColor(bool wantRed, int timeout = 1000);
+// Same thing using our alliance color from the auton selector
+extern bool toggleToAlliance(int timeout = 1000);
+// Shows the color, hue, and saturation on a brain screen line, use it to tune the hue ranges
+extern void printToggleColor(int line = 2);
 // Use right after an async move, stops it when the claw sensor sees a Pin
 extern void stopAtPin(int pinDist);
 // Closes the clamp and lifts it a little, use after grabbing a Pin in auton

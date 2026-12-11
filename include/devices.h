@@ -32,7 +32,7 @@ extern Motor bottomStage;
 extern Motor topStage;
 extern MotorGroup intake;
 // Toggle
-extern MotorGroup toggleMotors; // 2 half motor toggles, run together
+extern Motor toggleMotor; // single toggle motor, port 4
 
 // ---------------- Sensors ----------------
 extern Imu imu;

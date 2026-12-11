@@ -118,6 +118,13 @@ double drive_kP = 0.13;
 double drive_kI = 0.00; 
 double drive_kD = 0.53;
 
+// Heading hold for drivePID: keeps the robot pointed the way it started so it doesn't drift
+// TUNE: motor power added per degree off. Too low = still drifts, too high = wiggles side to side
+// Set to 0 to turn heading hold off
+double drive_heading_kP = 2.0;
+// TUNE: most motor power the heading correction can add or take away from a side
+const double HEADING_MAX_CORRECTION = 30.0;
+
 void drivePID(double fwdVal, double maxSpeedPercent, double timeout)
 {
     
@@ -140,6 +147,12 @@ void drivePID(double fwdVal, double maxSpeedPercent, double timeout)
     const double startMidLeft = mMidLeft.get_position();
     const double startBackRight = mBackRight.get_position();
     const double startMidRight = mMidRight.get_position();
+
+    // Heading to hold for the whole drive. get_rotation() doesn't wrap at 360 so
+    // the math works even if we start near 0/360. If the IMU is unplugged or still
+    // calibrating it gives back infinity, then heading hold is skipped and it drives like before
+    const double startHeading = imu.get_rotation();
+    const bool useHeading = std::isfinite(startHeading) && drive_heading_kP != 0;
 
     double startTime = pros::millis();
     double error = 0;
@@ -206,9 +219,26 @@ void drivePID(double fwdVal, double maxSpeedPercent, double timeout)
         // Clamp output
         motorPower = std::clamp(motorPower, -maxMotor, maxMotor);
 
-        // Move motors
-        left_motors.move(motorPower);
-        right_motors.move(motorPower);
+        // Heading hold: if the robot has turned right (rotation went up) the error is negative,
+        // so the left side slows and the right side speeds up to steer back left.
+        // This works the same driving forwards and backwards
+        double headingCorrection = 0;
+        if (useHeading)
+        {
+            double currentHeading = imu.get_rotation();
+            if (std::isfinite(currentHeading))
+            {
+                double headingError = startHeading - currentHeading;
+                headingCorrection = std::clamp(headingError * drive_heading_kP,
+                                               -HEADING_MAX_CORRECTION, HEADING_MAX_CORRECTION);
+            }
+        }
+
+        // Move motors (each side capped at full power)
+        double leftPower = std::clamp(motorPower + headingCorrection, -127.0, 127.0);
+        double rightPower = std::clamp(motorPower - headingCorrection, -127.0, 127.0);
+        left_motors.move(leftPower);
+        right_motors.move(rightPower);
 
         // Fast exit condition: position error is small AND robot has moved
         // This allows immediate exit when robot has reached the target
@@ -366,9 +396,98 @@ const int TOGGLE_SPEED = 100;
 // Spins both toggle motors for TOGGLE_TIME, then stops them
 void toggle()
 {
-    toggleMotors.move(TOGGLE_SPEED);
+    toggleMotor.move(TOGGLE_SPEED);
     pros::delay(TOGGLE_TIME);
-    toggleMotors.brake();
+    toggleMotor.brake();
+}
+
+// ---------------- Toggle color sensor ----------------
+// colorSens (devices.cpp) sits over the toggles and reads which color is showing.
+// Run printToggleColor() (it's on brain line 2) and hold each color under the sensor to get your numbers.
+
+// TUNE: red hue range, red counts when hue is between MIN and MAX.
+// If red reads on both sides of 0 (like 350 and 5), set MIN bigger than MAX (MIN = 340, MAX = 20)
+// and it will count 340-360 and 0-20
+const double TOGGLE_RED_HUE_MIN = 10;
+const double TOGGLE_RED_HUE_MAX = 20;
+// TUNE: blue hue range
+const double TOGGLE_BLUE_HUE_MIN = 180;
+const double TOGGLE_BLUE_HUE_MAX = 210;
+// TUNE: 0 to 1. Below this the color is too gray to trust (field tiles, metal, nothing there)
+const double TOGGLE_MIN_SATURATION = 0.3;
+// TUNE: ms per sensor reading. Default is 100 ms, which is way too slow for a sub-200 ms toggle.
+// Lower = faster but noisier, the minimum is 3
+const double TOGGLE_SENSOR_INTEGRATION_MS = 10;
+// How often the loop checks the sensor, in ms. Faster than the sensor updates so no reading is missed
+const int TOGGLE_POLL_MS = 5;
+
+// Call once in initialize(): LED all the way on so field lighting doesn't change the readings,
+// and the fast update rate
+void initToggleSensor()
+{
+    colorSens.set_led_pwm(100);
+    colorSens.set_integration_time(TOGGLE_SENSOR_INTEGRATION_MS);
+}
+
+ToggleColor getToggleColor()
+{
+    double hue = colorSens.get_hue();
+    double sat = colorSens.get_saturation();
+
+    // Unplugged or wrong port gives PROS_ERR_F (infinity), never trust that
+    if (!std::isfinite(hue) || !std::isfinite(sat)) return ToggleColor::UNKNOWN;
+    if (sat < TOGGLE_MIN_SATURATION) return ToggleColor::UNKNOWN;
+
+    bool isRed = (TOGGLE_RED_HUE_MIN <= TOGGLE_RED_HUE_MAX)
+                     ? (hue >= TOGGLE_RED_HUE_MIN && hue <= TOGGLE_RED_HUE_MAX)   // normal range
+                     : (hue >= TOGGLE_RED_HUE_MIN || hue <= TOGGLE_RED_HUE_MAX);  // wraps past 0
+    if (isRed) return ToggleColor::RED;
+    if (hue >= TOGGLE_BLUE_HUE_MIN && hue <= TOGGLE_BLUE_HUE_MAX) return ToggleColor::BLUE;
+    return ToggleColor::UNKNOWN;
+}
+
+bool toggleToColor(bool wantRed, int timeout)
+{
+    ToggleColor target = wantRed ? ToggleColor::RED : ToggleColor::BLUE;
+
+    // If the sensor isn't answering, fall back to the old timed flip instead of spinning blind
+    if (!std::isfinite(colorSens.get_hue())) {
+        toggle();
+        return false;
+    }
+
+    // Already our color, don't touch it
+    if (getToggleColor() == target) return true;
+
+    // BRAKE shorts the motor windings so it stops as fast as possible the instant we see the color
+    toggleMotor.set_brake_mode(pros::E_MOTOR_BRAKE_BRAKE);
+    toggleMotor.move(TOGGLE_SPEED);
+
+    uint32_t start = pros::millis();
+    bool reached = false;
+    while (pros::millis() - start < (uint32_t)timeout) {
+        if (getToggleColor() == target) {
+            reached = true;
+            break;
+        }
+        pros::delay(TOGGLE_POLL_MS);
+    }
+
+    toggleMotor.brake();
+    return reached;
+}
+
+bool toggleToAlliance(int timeout)
+{
+    return toggleToColor(red, timeout);
+}
+
+void printToggleColor(int line)
+{
+    ToggleColor c = getToggleColor();
+    const char* name = (c == ToggleColor::RED) ? "RED" : (c == ToggleColor::BLUE) ? "BLUE" : "???";
+    pros::lcd::print(line, "Toggle %s  hue %.0f  sat %.2f", name,
+                     colorSens.get_hue(), colorSens.get_saturation());
 }
 
 // Stops the drive as soon as the claw sensor sees a Pin
@@ -388,6 +507,7 @@ void stopAtPin(int pinDist)
 void grab()
 {
     clamp.set_value(HIGH);
+    delay(50);
     liftToPosition(80, 300, 127);
     pros::delay(150);
 }

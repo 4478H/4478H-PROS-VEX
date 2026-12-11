@@ -4,6 +4,7 @@
 #include "liftControl.h"
 #include "movement.h"
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 
 using namespace pros;
@@ -43,6 +44,7 @@ void initialize()
     lcd::initialize();
     chassis.calibrate();
     initLift(); // lift must be all the way down when the program starts
+    initToggleSensor(); // fast optical readings for toggleToColor()
     pros::lcd::set_text_align(pros::lcd::Text_Align::CENTER);
 
     activeSelector->displaySelectionBrain();
@@ -56,6 +58,7 @@ void initialize()
             pros::lcd::print(3, "LemLib X:%.1f Y:%.1f", chassis.getPose().x, chassis.getPose().y);
             pros::lcd::print(4, "Lift: %.1f deg", getLiftPosition());
             pros::lcd::print(5, "Heading: %.1f", chassis.getPose().theta);
+            printToggleColor(2); // for tuning the toggle hue ranges
             pros::delay(100);
         }
     });
@@ -396,12 +399,33 @@ void handleClamp()
 // Hold L1 to spin both toggle motors together, let go to stop
 const int TOGGLE_MOTORS_SPEED = 127; // TUNE: out of 127, make it negative to spin the other way
 
+// Press UP to spin the toggle until the sensor sees our alliance color.
+// Runs in the background so you can keep driving while it spins
+const int AUTO_TOGGLE_TIMEOUT = 400; // TUNE: ms before it gives up
+std::atomic<bool> autoToggleRunning(false);
+
+void handleAutoToggle()
+{
+    if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_UP) && !autoToggleRunning) {
+        autoToggleRunning = true;
+        pros::Task([] {
+            if (!toggleToAlliance(AUTO_TOGGLE_TIMEOUT)) {
+                controller.rumble("."); // didn't see our color in time
+            }
+            autoToggleRunning = false;
+        });
+    }
+}
+
 void handleToggleMotors()
 {
+    // Leave the motor alone while UP is auto toggling, or this would brake it right away
+    if (autoToggleRunning) return;
+
     if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_L1)) {
-        toggleMotors.move(TOGGLE_MOTORS_SPEED);
+        toggleMotor.move(TOGGLE_MOTORS_SPEED);
     } else {
-        toggleMotors.brake();
+        toggleMotor.brake();
     }
 }
 
@@ -421,11 +445,12 @@ void opcontrol()
         handleLiftLimitToggle();
         handleDriveTrain();
         // Off this season, their buttons are used by: lift (R1 up, R2 down, DOWN to 0), clamp (L2),
-        // toggle motors (L1), lift limit toggle (B), toggle holder (A)
+        // toggle motors (L1), auto toggle (UP), lift limit toggle (B), toggle holder (A)
         // handleWing();
         // handleIntake();
         handleClamp();
         handleToggleHolder();
+        handleAutoToggle();
         handleToggleMotors();
         handleLift();
         pros::delay(20);

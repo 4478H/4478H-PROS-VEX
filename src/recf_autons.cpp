@@ -24,7 +24,7 @@ void scoreAllianceLeft(int repeats, int startPreset){
 
         // ---- BACK OFF GOAL ----
         drivePID(-26, 90, 1500);
-        chassis.turnToHeading(270, 700, {}, false);
+        chassis.turnToHeading(270, 850, {}, false);
 
         // ---- GRAB ----
         //grabPin(45, 1500);
@@ -33,9 +33,37 @@ void scoreAllianceLeft(int repeats, int startPreset){
         // ---- GO SCORE ----
         drivePID(-15, 90, 1500);
         liftToPreset(scorePreset, false, 500, 127); // raise while driving to score
-        chassis.turnToHeading(180, 700, {}, false);
+        chassis.turnToHeading(180, 850, {}, false);
         drivePID(28, 90, 1500);
         liftToPreset(0, false, 500, 127);
+        clamp.set_value(LOW);               // release
+        pros::delay(150);
+    }
+}void scoreAllianceLeftSkills(int repeats, int startPreset){
+
+
+    for (int n = 0; n < repeats; n++) {
+        int scorePreset = startPreset + n;
+        chassis.setPose(-48, 31, 180);
+        // ---- BACK OFF GOAL ----
+        drivePID(-35, 60, 1800);
+        chassis.setPose(-46.5, 63, chassis.getPose().theta);
+        pros::delay(50);
+
+        // ---- GRAB ----
+        grabPin(17, 1500);
+        //drivePID(15, 75, 1200);
+        chassis.moveToPose(-64, 57, 270, 1500, {.lead=0.2}, false);
+        //grab();
+        pros::delay(150);
+        chassis.setPose(-64, 57, chassis.getPose().theta);
+        // ---- GO SCORE ----
+        drivePID(-15, 60, 1500);
+        liftToPreset(scorePreset, false, 500, 127); // raise while driving to score
+        chassis.turnToHeading(180, 850, {}, false);
+        //drivePID(28, 60, 1500);
+        chassis.moveToPose(-47, 29, 180, 2000, {.lead=0.2}, false);
+        liftToPreset(0, false, 500, 100);
         clamp.set_value(LOW);               // release
         pros::delay(150);
     }
@@ -325,72 +353,54 @@ void rightAlliance2(int i){
     pros::delay(250);
     scoreAllianceRightArc(4, 1);
 }
+void scoreMid(int repeats, int startPreset){
 
+
+    for (int n = 0; n < repeats; n++) {
+        int scorePreset = startPreset + n;
+        chassis.setPose(-64, 57, chassis.getPose().theta);
+        // ---- GO SCORE ----
+        drivePID(-31, 60, 1500);
+        liftToPreset(scorePreset, false, 500, 127); // raise while driving to score
+        chassis.turnToHeading(150, 850, {}, false);
+        //drivePID(28, 60, 1500);
+        chassis.moveToPose(-4.2, 7.5, 150, 3500, {.lead=0.2}, false);
+        liftToPreset(1, false, 500, 100);
+        clamp.set_value(LOW);               // release
+        pros::delay(150);
+        drivePID(-10, 60, 1500);
+        liftToPreset(0, false, 500, 127);
+        chassis.turnToHeading(-20, 850, {}, false);
+        grabPin(17, 10000);
+        chassis.moveToPose(-46.5, 57, -20, 3500, {.lead=0.2}, false);
+        chassis.turnToHeading(270, 850, {}, false);
+        chassis.moveToPose(-64, 57, 270, 3500, {.lead=0.2}, false);
+    }
+}
 void skills(int i){
     chassis.setPose(-62.5, 49, 270);
-    drivePID(-16, 100, 800);
+    drivePID(-14.3, 85, 800);
     liftToPreset(1, false, 500, 127);
     chassis.turnToHeading(180, 800, {}, false); // false = wait for the turn to finish before driving
-    drivePID(20, 100, 1500);
-    liftToPreset(0, false, 500, 127);
+    drivePID(18.3, 70, 1500);
+    liftToPreset(0, true, 500, 90);
     clamp.set_value(LOW);
+    pros::delay(150);
+
+    scoreAllianceLeftSkills(5, 2);
+    chassis.setPose(-48, 31, 180);
+    // ---- BACK OFF GOAL ----
+    drivePID(-35, 60, 1800);
+    chassis.setPose(-46.5, 63, chassis.getPose().theta);
     pros::delay(50);
-    scoreAllianceLeft(5, 2);
-    drivePID(-26, 90, 1500);
-    chassis.turnToHeading(270, 800, {}, false);
 
     // ---- GRAB ----
-    drivePID(14.5, 100, 1500);
-    clamp.set_value(HIGH);              // grab
-
-    // ---- GO SCORE ----
-    drivePID(-14.5, 90, 1500);
-    drivePID(-11.5, 70, 800);
-    chassis.turnToHeading(-150, 800, {}, false);
-    chassis.moveToPose(-58.6, 24, 180, 1500, {.lead = 0.2}, false);
-    chassis.turnToHeading(180, 800, {}, false);
-    drivePID(24, 70, 1500);
-    chassis.turnToHeading(-90, 800, {}, false);
-    drivePID(-4, 70, 500);
-    toggle();
-    drivePID(29, 70, 1500);
-    chassis.turnToHeading(180, 800, {}, false);
-    drivePID(39, 70, 500);
-    chassis.turnToHeading(305, 800, {}, false);
-    drivePID(20, 70, 1500);
-    chassis.turnToHeading(0, 800, {}, false);
-    scoreAllianceRight(4, 2);
-    drivePID(-26, 90, 1500);
-    chassis.turnToHeading(270, 800, {}, false);
-    drivePID(14.5, 100, 1500);
-    clamp.set_value(HIGH);              // grab
-    drivePID(-14.5, 90, 1500);
-    chassis.turnToHeading(40, 800, {}, false);
-    liftToPreset(3, false, 500, 127);
-    drivePID(50, 70, 1500);
-    liftToPreset(0, false, 500, 127);
-    clamp.set_value(LOW);
-    drivePID(-50, 70, 500);
-    chassis.turnToHeading(270, 800, {}, false);
-    drivePID(14.5, 100, 1500);
-    clamp.set_value(HIGH);              // grab
-    drivePID(-14.5, 90, 1500);
-    chassis.turnToHeading(40, 800, {}, false);
-    liftToPreset(4, false, 500, 127);
-    drivePID(50, 70, 1500);
-    liftToPreset(0, false, 500, 127);
-    clamp.set_value(LOW);
-    drivePID(-50, 70, 500);
-    chassis.turnToHeading(270, 800, {}, false);
-    drivePID(14.5, 100, 1500);
-    clamp.set_value(HIGH);    
-    drivePID(-14.5, 90, 1500);
-    chassis.turnToHeading(75, 800, {}, false);
-    liftToPreset(3, false, 500, 127);
-    drivePID(45, 70, 1500);
-    liftToPreset(0, false, 500, 127);
-    clamp.set_value(LOW);
-
-
+    grabPin(17, 1500);
+    //drivePID(15, 75, 1200);
+    chassis.moveToPose(-64, 57, 270, 1500, {.lead=0.2}, false);
+    //grab();
+    pros::delay(150);
+    chassis.setPose(-64, 57, chassis.getPose().theta);
+    scoreMid(2, 3);
 }
 
